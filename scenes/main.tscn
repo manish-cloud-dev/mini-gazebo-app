@@ -34,57 +34,61 @@ fov = 65.0
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="TopBar" type="VBoxContainer" parent="HUD"]
-offset_left = 20.0
-offset_top = 48.0
+offset_left = 24.0
+offset_top = 64.0
 offset_right = 800.0
-offset_bottom = 120.0
+offset_bottom = 140.0
 
 [node name="StatusLabel" type="Label" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.22, 0.74, 0.97, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 20
 text = "Mini Gazebo Initializing..."
 
 [node name="TelemetryLabel" type="Label" parent="HUD/TopBar"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 18
 text = "/odom | X: 0.00  Z: 0.00  Yaw: 0.0°"
 
 [node name="Toolbar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -540.0
-offset_top = 48.0
-offset_right = -20.0
-offset_bottom = 100.0
+offset_left = -560.0
+offset_top = 64.0
+offset_right = -24.0
+offset_bottom = 124.0
 grow_horizontal = 0
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="SpawnBoxBtn" type="Button" parent="HUD/Toolbar"]
 layout_mode = 2
-text = "+ Box"
+theme_override_font_sizes/font_size = 18
+text = " + Box "
 
 [node name="FollowBtn" type="Button" parent="HUD/Toolbar"]
 layout_mode = 2
-text = "Follow Cam"
+theme_override_font_sizes/font_size = 18
+text = " Follow Cam "
 
 [node name="ResetBtn" type="Button" parent="HUD/Toolbar"]
 layout_mode = 2
-text = "Reset Pose"
+theme_override_font_sizes/font_size = 18
+text = " Reset Pose "
 
 [node name="ScriptBtn" type="Button" parent="HUD/Toolbar"]
 layout_mode = 2
-text = "Autonomy"
+theme_override_font_sizes/font_size = 18
+text = " Autonomy "
 
 [node name="VirtualJoystick" type="Control" parent="HUD"]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 48.0
-offset_top = -340.0
-offset_right = 228.0
-offset_bottom = -160.0
+offset_left = 56.0
+offset_top = -520.0
+offset_right = 356.0
+offset_bottom = -220.0
 grow_vertical = 0
 script = ExtResource("3_joy")
 
@@ -95,10 +99,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -420.0
-offset_top = -360.0
-offset_right = -20.0
-offset_bottom = -140.0
+offset_left = -440.0
+offset_top = -520.0
+offset_right = -24.0
+offset_bottom = -220.0
 grow_horizontal = 0
 grow_vertical = 0
 
@@ -107,12 +111,12 @@ layout_mode = 2
 
 [node name="HintLabel" type="Label" parent="HUD/ScriptPanel/VBox"]
 layout_mode = 2
-text = "Return [linear_x, angular_z] using x, z, yaw:"
+text = "Return [linear_x, angular_z] using front_dist, left_dist, right_dist:"
 
 [node name="ScriptEdit" type="TextEdit" parent="HUD/ScriptPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "[1.2, 0.8]"
+text = "[0.0, 1.5] if front_dist < 1.2 else [1.5, 0.0]"
 
 [node name="RunBtn" type="Button" parent="HUD/ScriptPanel/VBox"]
 layout_mode = 2
