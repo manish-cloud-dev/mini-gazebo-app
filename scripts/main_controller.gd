@@ -18,7 +18,9 @@ var autonomy_enabled: bool = false
 var autonomy_expr := Expression.new()
 
 func _ready() -> void:
-	joystick.joystick_updated.connect(_on_joystick_updated)
+	status_label.text = "Booting Mini Gazebo..."
+	if joystick and joystick.has_signal("joystick_updated"):
+		joystick.joystick_updated.connect(_on_joystick_updated)
 	_init_modules()
 	_spawn_default_environment()
 	_spawn_default_robot()
@@ -26,66 +28,76 @@ func _ready() -> void:
 func _init_modules() -> void:
 	if ResourceLoader.exists("res://modules/core/ros_bus.gd"):
 		var bus_script = load("res://modules/core/ros_bus.gd")
-		ros_bus = bus_script.new()
-		ros_bus.name = "RosBus"
-		add_child(ros_bus)
-		status_label.text = "Core: Loaded | Assets: Checking..."
-	else:
-		status_label.text = "Core: Standalone Fallback Mode"
+		if bus_script:
+			ros_bus = bus_script.new()
+			ros_bus.name = "RosBus"
+			add_child(ros_bus)
+			status_label.text = "Core: Loaded"
+			return
+	status_label.text = "Core: Standalone Fallback"
 
 func _spawn_default_environment() -> void:
 	if ResourceLoader.exists("res://modules/assets/worlds/grid_world.tscn"):
 		var world_scene = load("res://modules/assets/worlds/grid_world.tscn")
-		world_container.add_child(world_scene.instantiate())
-	else:
-		var body := StaticBody3D.new()
-		var col := CollisionShape3D.new()
-		var box_shape := BoxShape3D.new()
-		box_shape.size = Vector3(40, 0.2, 40)
-		col.shape = box_shape
-		body.add_child(col)
+		if world_scene:
+			var inst = world_scene.instantiate()
+			if inst:
+				world_container.add_child(inst)
+				return
 
-		var mesh := MeshInstance3D.new()
-		var plane := BoxMesh.new()
-		plane.size = Vector3(40, 0.2, 40)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.18, 0.2, 0.24)
-		plane.material = mat
-		mesh.mesh = plane
-		body.add_child(mesh)
-		world_container.add_child(body)
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = Vector3(40, 0.2, 40)
+	col.shape = box_shape
+	body.add_child(col)
+
+	var mesh := MeshInstance3D.new()
+	var plane := BoxMesh.new()
+	plane.size = Vector3(40, 0.2, 40)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.18, 0.2, 0.24)
+	plane.material = mat
+	mesh.mesh = plane
+	body.add_child(mesh)
+	world_container.add_child(body)
 
 func _spawn_default_robot() -> void:
 	if ResourceLoader.exists("res://modules/assets/robots/diff_bot.tscn"):
 		var bot_scene = load("res://modules/assets/robots/diff_bot.tscn")
-		active_robot = bot_scene.instantiate()
-		robot_anchor.add_child(active_robot)
-		using_asset_robot = true
-		status_label.text = "Core + Assets Active (60 FPS Target)"
-	else:
-		var bot := CharacterBody3D.new()
-		bot.name = "FallbackRover"
-		bot.position = Vector3(0, 0.35, 0)
+		if bot_scene:
+			var inst = bot_scene.instantiate()
+			if inst:
+				active_robot = inst
+				robot_anchor.add_child(active_robot)
+				using_asset_robot = (active_robot.get_script() != null)
+				status_label.text = "Core + Assets Active (60 FPS)"
+				camera_rig.target_path = active_robot.get_path()
+				return
 
-		var col := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(0.5, 0.25, 0.7)
-		col.shape = shape
-		bot.add_child(col)
+	var bot := CharacterBody3D.new()
+	bot.name = "FallbackRover"
+	bot.position = Vector3(0, 0.35, 0)
 
-		var chassis := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.5, 0.25, 0.7)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.45, 0.1)
-		box.material = mat
-		chassis.mesh = box
-		bot.add_child(chassis)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.5, 0.25, 0.7)
+	col.shape = shape
+	bot.add_child(col)
 
-		robot_anchor.add_child(bot)
-		active_robot = bot
-		using_asset_robot = false
+	var chassis := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.5, 0.25, 0.7)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.45, 0.1)
+	box.material = mat
+	chassis.mesh = box
+	bot.add_child(chassis)
 
+	robot_anchor.add_child(bot)
+	active_robot = bot
+	using_asset_robot = false
+	status_label.text = "Fallback Rover Active"
 	camera_rig.target_path = active_robot.get_path()
 
 func _on_joystick_updated(vec: Vector2) -> void:
@@ -106,12 +118,14 @@ func _physics_process(delta: float) -> void:
 	if autonomy_enabled:
 		_run_autonomy_step()
 
-	# Only run fallback movement if Repo 2's DiffBot script isn't already driving the robot
 	if not using_asset_robot and active_robot is CharacterBody3D:
-		active_robot.rotate_y(cmd_angular * delta)
-		var forward := -active_robot.global_transform.basis.z
-		active_robot.velocity = forward * cmd_linear
-		active_robot.move_and_slide()
+		if cmd_linear == 0.0 and cmd_angular == 0.0:
+			active_robot.velocity = Vector3.ZERO
+		else:
+			active_robot.rotate_y(cmd_angular * delta)
+			var forward := -active_robot.global_transform.basis.z
+			active_robot.velocity = forward * cmd_linear
+			active_robot.move_and_slide()
 
 	var pos := active_robot.global_position
 	var rot_deg := rad_to_deg(active_robot.rotation.y)
@@ -133,8 +147,8 @@ func _run_autonomy_step() -> void:
 			sectors["right_dist"]
 		])
 		if res is Array and res.size() >= 2:
-			cmd_linear = clamp(float(res[0]), -3.0, 3.0)
-			cmd_angular = clamp(float(res[1]), -3.0, 3.0)
+			cmd_linear = clampf(float(res[0]), -3.0, 3.0)
+			cmd_angular = clampf(float(res[1]), -3.0, 3.0)
 			_publish_cmd_vel()
 
 func _on_spawn_box_pressed() -> void:
