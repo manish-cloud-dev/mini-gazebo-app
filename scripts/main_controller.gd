@@ -11,6 +11,7 @@ extends Node3D
 
 var ros_bus: Node = null
 var active_robot: Node3D = null
+var using_asset_robot: bool = false
 var cmd_linear: float = 0.0
 var cmd_angular: float = 0.0
 var autonomy_enabled: bool = false
@@ -23,7 +24,6 @@ func _ready() -> void:
 	_spawn_default_robot()
 
 func _init_modules() -> void:
-	# Dynamically attach Repo 1 (mini-gazebo-core) RosBus if present
 	if ResourceLoader.exists("res://modules/core/ros_bus.gd"):
 		var bus_script = load("res://modules/core/ros_bus.gd")
 		ros_bus = bus_script.new()
@@ -38,7 +38,6 @@ func _spawn_default_environment() -> void:
 		var world_scene = load("res://modules/assets/worlds/grid_world.tscn")
 		world_container.add_child(world_scene.instantiate())
 	else:
-		# Built-in fallback Gazebo ground plane
 		var body := StaticBody3D.new()
 		var col := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
@@ -61,9 +60,9 @@ func _spawn_default_robot() -> void:
 		var bot_scene = load("res://modules/assets/robots/diff_bot.tscn")
 		active_robot = bot_scene.instantiate()
 		robot_anchor.add_child(active_robot)
+		using_asset_robot = true
 		status_label.text = "Core + Assets Active (60 FPS Target)"
 	else:
-		# Built-in fallback kinematic differential-drive rover
 		var bot := CharacterBody3D.new()
 		bot.name = "FallbackRover"
 		bot.position = Vector3(0, 0.35, 0)
@@ -85,6 +84,7 @@ func _spawn_default_robot() -> void:
 
 		robot_anchor.add_child(bot)
 		active_robot = bot
+		using_asset_robot = false
 
 	camera_rig.target_path = active_robot.get_path()
 
@@ -106,8 +106,8 @@ func _physics_process(delta: float) -> void:
 	if autonomy_enabled:
 		_run_autonomy_step()
 
-	# Fallback kinematic motion when Repo 2 physics rig is not yet attached
-	if active_robot is CharacterBody3D:
+	# Only run fallback movement if Repo 2's DiffBot script isn't already driving the robot
+	if not using_asset_robot and active_robot is CharacterBody3D:
 		active_robot.rotate_y(cmd_angular * delta)
 		var forward := -active_robot.global_transform.basis.z
 		active_robot.velocity = forward * cmd_linear
@@ -118,9 +118,20 @@ func _physics_process(delta: float) -> void:
 	telemetry_label.text = "/odom | X: %.2f  Z: %.2f  Yaw: %.1f° | /cmd_vel: %.2f m/s" % [pos.x, pos.z, rot_deg, cmd_linear]
 
 func _run_autonomy_step() -> void:
-	var err := autonomy_expr.parse(script_editor.text, ["x", "z", "yaw"])
+	var sectors := {"front_dist": 10.0, "left_dist": 10.0, "right_dist": 10.0}
+	if active_robot.has_method("get_lidar_sectors"):
+		sectors = active_robot.get_lidar_sectors()
+
+	var err := autonomy_expr.parse(script_editor.text, ["x", "z", "yaw", "front_dist", "left_dist", "right_dist"])
 	if err == OK and active_robot:
-		var res = autonomy_expr.execute([active_robot.global_position.x, active_robot.global_position.z, active_robot.rotation.y])
+		var res = autonomy_expr.execute([
+			active_robot.global_position.x,
+			active_robot.global_position.z,
+			active_robot.rotation.y,
+			sectors["front_dist"],
+			sectors["left_dist"],
+			sectors["right_dist"]
+		])
 		if res is Array and res.size() >= 2:
 			cmd_linear = clamp(float(res[0]), -3.0, 3.0)
 			cmd_angular = clamp(float(res[1]), -3.0, 3.0)
@@ -130,7 +141,7 @@ func _on_spawn_box_pressed() -> void:
 	var box_body := StaticBody3D.new()
 	var rng_x := randf_range(-6.0, 6.0)
 	var rng_z := randf_range(-6.0, 6.0)
-	box_body.position = Vector3(rng_x, 0.6, rng_z)
+	box_body.position = Vector3(rng_x, 0.5, rng_z)
 
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -153,11 +164,14 @@ func _on_toggle_follow_pressed() -> void:
 	camera_rig.follow_robot = not camera_rig.follow_robot
 
 func _on_reset_robot_pressed() -> void:
+	cmd_linear = 0.0
+	cmd_angular = 0.0
+	_publish_cmd_vel()
 	if active_robot:
-		active_robot.global_position = Vector3(0, 0.35, 0)
+		active_robot.global_position = Vector3(0, 0.14, 0)
 		active_robot.rotation = Vector3.ZERO
-		cmd_linear = 0.0
-		cmd_angular = 0.0
+		if active_robot is CharacterBody3D:
+			active_robot.velocity = Vector3.ZERO
 
 func _on_toggle_script_pressed() -> void:
 	script_panel.visible = not script_panel.visible
@@ -167,3 +181,4 @@ func _on_run_script_pressed() -> void:
 	if not autonomy_enabled:
 		cmd_linear = 0.0
 		cmd_angular = 0.0
+		_publish_cmd_vel()
