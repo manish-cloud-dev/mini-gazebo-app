@@ -1,0 +1,62 @@
+name: Build Unsigned Android APK (Method B)
+
+on:
+  push:
+    branches: [ main11 ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: 1. Checkout mini-gazebo-app (Main App)
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: 2. Checkout mini-gazebo-core (Repo 1)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: manish-cloud-dev/mini-gazebo-core
+          path: core
+
+      - name: 3. Checkout mini-gazebo-assets (Repo 2)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: manish-cloud-dev/mini-gazebo-assets
+          path: assets
+
+      - name: 4. Merge Modules via Method B Layout
+        run: |
+          mkdir -p app/modules/core
+          mkdir -p app/modules/assets
+          if [ -d "core" ]; then cp -r core/* app/modules/core/ || true; fi
+          if [ -d "assets" ]; then cp -r assets/* app/modules/assets/ || true; fi
+          rm -rf app/modules/core/.git app/modules/assets/.git
+
+      - name: 5. Setup Android Debug Keystore for Unsigned Build
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: 6. Import Godot Resources & Export Debug APK
+        working-directory: app
+        run: |
+          mkdir -p build/android
+          godot --headless --import
+          godot --headless --export-debug "Android" build/android/mini-gazebo.apk
+
+      - name: 7. Upload Unsigned APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-gazebo-android-apk
+          path: app/build/android/mini-gazebo.apk
+          retention-days: 14
