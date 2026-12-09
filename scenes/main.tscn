@@ -35,9 +35,9 @@ fov = 65.0
 
 [node name="TopBar" type="VBoxContainer" parent="HUD"]
 offset_left = 20.0
-offset_top = 16.0
+offset_top = 48.0
 offset_right = 800.0
-offset_bottom = 90.0
+offset_bottom = 120.0
 
 [node name="StatusLabel" type="Label" parent="HUD/TopBar"]
 layout_mode = 2
@@ -55,9 +55,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -540.0
-offset_top = 16.0
+offset_top = 48.0
 offset_right = -20.0
-offset_bottom = 68.0
+offset_bottom = 100.0
 grow_horizontal = 0
 theme_override_constants/separation = 10
 
@@ -81,10 +81,10 @@ text = "Autonomy"
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 40.0
-offset_top = -210.0
-offset_right = 210.0
-offset_bottom = -40.0
+offset_left = 48.0
+offset_top = -340.0
+offset_right = 228.0
+offset_bottom = -160.0
 grow_vertical = 0
 script = ExtResource("3_joy")
 
@@ -96,9 +96,9 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -420.0
-offset_top = -240.0
+offset_top = -360.0
 offset_right = -20.0
-offset_bottom = -20.0
+offset_bottom = -140.0
 grow_horizontal = 0
 grow_vertical = 0
 
